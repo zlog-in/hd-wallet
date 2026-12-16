@@ -5,7 +5,7 @@ import type { MnemonicInfo, ParseError } from '../core/bip39';
 import { hex, ser32 } from '../core/bytes';
 import type { Level, SolPreset } from '../core/paths';
 import { SOL_PRESETS } from '../core/paths';
-import type { BtcResult, Check, EthResult, PipelineResult, SolResult } from '../core/pipeline';
+import type { Check, EthResult, PipelineResult, SolResult } from '../core/pipeline';
 import type { EdChild } from '../core/slip10';
 import type { Chain, Dict } from './i18n';
 import { icons } from './icons';
@@ -156,7 +156,7 @@ function seedCard(r: Extract<PipelineResult, { ok: true }>): string {
     step: '3',
     title: T.seedTitle,
     explain: T.seedExplain,
-    inputs: [field(T.seedPassword, textv(r.seed.password, 'mono')), field(T.seedSalt, textv(r.seed.salt, 'mono'))],
+    inputs: [field(T.seedPassword, textv(r.seed.password, 'mono phrase')), field(T.seedSalt, textv(r.seed.salt, 'mono'))],
     fx: T.seedFx,
     outputs: [field(T.seedOut, hexv(r.seed.seed), { meta: bytesMeta(r.seed.seed) })],
   });
@@ -192,18 +192,25 @@ function masterCard(kind: 'secp' | 'ed', r: Extract<PipelineResult, { ok: true }
 
 // ---------- 总览和链标签 ----------
 
-function summary(r: Extract<PipelineResult, { ok: true }>, active: Chain): string {
-  const tiles = (['btc', 'eth', 'sol'] as Chain[])
+function tiles(r: Extract<PipelineResult, { ok: true }>, active: Chain, keep: (c: Chain) => boolean = () => true): string {
+  const items = (['btc', 'eth', 'sol'] as Chain[])
+    .filter(keep)
     .map((c) => {
-      const res = r[c];
       const address = c === 'btc' ? r.btc.address.address : c === 'eth' ? r.eth.address.address : r.sol.address;
-      return `<button class="tile chain-${c}${c === active ? ' active' : ''}" data-act="chain" data-chain="${c}" aria-pressed="${c === active}">
-        <span class="tile-head">${icons[c]}<span>${esc(T.chainName[c])}</span><span class="mono path">${esc(res.path)}</span></span>
+      return `<a class="tile chain-${c}${c === active ? ' active' : ''}" href="#/${c}/path">
+        <span class="tile-head">${icons[c]}<span>${esc(T.chainName[c])}</span><span class="mono path">${esc(r[c].path)}</span></span>
         <span class="mono addr">${esc(address)}</span>
-      </button>`;
+        <span class="tile-go">${esc(T.followChain)} →</span>
+      </a>`;
     })
     .join('');
-  return `<section class="summary"><h2>${esc(T.summaryTitle)}</h2><p class="muted">${rich(T.summaryExplain)}</p><div class="tiles">${tiles}</div></section>`;
+  return `<div class="tiles">${items}</div>`;
+}
+
+function summary(r: Extract<PipelineResult, { ok: true }>, active: Chain): string {
+  return `<section class="card summary"><header class="card-head"><span class="step">5</span><h3>${esc(T.summaryTitle)}</h3></header><div class="explain"><p>${rich(
+    T.summaryExplain,
+  )}</p></div>${tiles(r, active)}</section>`;
 }
 
 function numberInput(name: string, label: string, value: number): string {
@@ -220,7 +227,7 @@ function pathBar(chain: Chain, levels: Level[], controls: string, note?: string)
   const chips = levels
     .map(
       (l, i) =>
-        `<a class="pchip${l.hardened ? ' hard' : ''}" href="#lv-${chain}-${i + 1}"><span class="pv mono">${levelSeg(l)}</span><span class="pr">${esc(
+        `<a class="pchip${l.hardened ? ' hard' : ''}" href="#/${chain}/level-${i + 1}"><span class="pv mono">${levelSeg(l)}</span><span class="pr">${esc(
           T.roleName[l.role],
         )}</span></a>`,
     )
@@ -297,7 +304,6 @@ function secpLevelCard(chain: 'btc' | 'eth', n: number, level: Level, step: bip3
     );
   }
   return card({
-    id: `lv-${chain}-${n}`,
     step: levelSeg(level),
     title: T.levelTitle(n, T.roleName[level.role]),
     chain,
@@ -316,7 +322,6 @@ function secpLevelCard(chain: 'btc' | 'eth', n: number, level: Level, step: bip3
 
 function edLevelCard(n: number, level: Level, step: EdChild): string {
   return card({
-    id: `lv-sol-${n}`,
     step: levelSeg(level),
     title: T.levelTitle(n, T.roleName[level.role]),
     chain: 'sol',
@@ -434,48 +439,108 @@ function bech32Card(s: Bech32Step): string {
   });
 }
 
-function btcAddressCards(a: BtcAddress): string {
-  switch (a.type) {
-    case 'p2pkh':
-      return hash160Card(a.h160, T.pubCompressed) + base58Card(a.b58, T.b58ExplainP2pkh);
-    case 'p2sh-p2wpkh':
-      return (
-        hash160Card(a.h160, T.pubCompressed) +
-        card({
-          title: T.redeemTitle,
-          chain: 'btc',
-          explain: [T.redeemExplain],
-          inputs: [field('HASH160', hexv(a.h160.hash, 't1'))],
-          fx: T.redeemFx,
-          outputs: [
-            field(
-              T.redeemScript,
-              segs([
-                { bytes: a.redeemScript.slice(0, 1), tone: 't5', label: '0x00' },
-                { bytes: a.redeemScript.slice(1, 2), tone: 't3', label: '0x14' },
-                { bytes: a.h160.hash, tone: 't1', label: 'HASH160' },
-              ]),
-              { meta: bytesMeta(a.redeemScript) },
-            ),
-            field(T.scriptHash, hexv(a.scriptHash.hash, 't1'), { meta: bytesMeta(a.scriptHash.hash) }),
-          ],
-        }) +
-        base58Card(a.b58, T.b58ExplainP2sh)
-      );
-    case 'p2wpkh':
-      return hash160Card(a.h160, T.pubCompressed) + bech32Card(a.segwit);
-    case 'p2tr':
-      return (
-        card({
-          title: T.tweakTitle,
-          chain: 'btc',
-          explain: T.tweakExplain,
-          inputs: [field(T.internalKey, hexv(a.tweak.internal, 't1'), { meta: bytesMeta(a.tweak.internal) })],
-          fx: T.tweakFx,
-          outputs: [field(T.tweakValue, hexv(a.tweak.tweak, 't3')), field(T.outputKey, hexv(a.tweak.output, 't1'))],
-        }) + bech32Card(a.segwit)
-      );
-  }
+function redeemCard(a: Extract<BtcAddress, { type: 'p2sh-p2wpkh' }>): string {
+  return card({
+    title: T.redeemTitle,
+    chain: 'btc',
+    explain: [T.redeemExplain],
+    inputs: [field('HASH160', hexv(a.h160.hash, 't1'))],
+    fx: T.redeemFx,
+    outputs: [
+      field(
+        T.redeemScript,
+        segs([
+          { bytes: a.redeemScript.slice(0, 1), tone: 't5', label: '0x00' },
+          { bytes: a.redeemScript.slice(1, 2), tone: 't3', label: '0x14' },
+          { bytes: a.h160.hash, tone: 't1', label: 'HASH160' },
+        ]),
+        { meta: bytesMeta(a.redeemScript) },
+      ),
+      field(T.scriptHash, hexv(a.scriptHash.hash, 't1'), { meta: bytesMeta(a.scriptHash.hash) }),
+    ],
+  });
+}
+
+function tweakCard(a: Extract<BtcAddress, { type: 'p2tr' }>): string {
+  return card({
+    title: T.tweakTitle,
+    chain: 'btc',
+    explain: T.tweakExplain,
+    inputs: [field(T.internalKey, hexv(a.tweak.internal, 't1'), { meta: bytesMeta(a.tweak.internal) })],
+    fx: T.tweakFx,
+    outputs: [field(T.tweakValue, hexv(a.tweak.tweak, 't3')), field(T.outputKey, hexv(a.tweak.output, 't1'))],
+  });
+}
+
+function keccakCard(a: EthResult['address']): string {
+  return card({
+    title: T.keccakTitle,
+    chain: 'eth',
+    explain: T.keccakExplain,
+    inputs: [
+      field(T.xy, segs([{ bytes: a.xy.slice(0, 32), tone: 't1', label: 'x' }, { bytes: a.xy.slice(32), tone: 't2', label: 'y' }]), {
+        meta: bytesMeta(a.xy),
+      }),
+    ],
+    fx: T.keccakFx,
+    outputs: [
+      field(T.keccakOut, segs([{ bytes: a.hash.slice(0, 12), tone: 't0', label: T.first12 }, { bytes: a.raw, tone: 't3', label: T.last20 }])),
+      field(T.last20, hexv(a.raw, 't3'), { meta: bytesMeta(a.raw) }),
+    ],
+  });
+}
+
+function eip55Card(a: EthResult['address']): string {
+  const table = `<div class="eip55">${a.chars
+    .map(
+      (c) =>
+        `<div class="cell${c.upper ? ' up' : ''}${/[0-9]/.test(c.char) ? ' digit' : ''}"><span>${c.char}</span><span class="nib">${c.nibble.toString(
+          16,
+        )}</span><span class="res">${c.upper ? c.char.toUpperCase() : c.char}</span></div>`,
+    )
+    .join('')}</div>`;
+  return card({
+    title: T.eip55Title,
+    chain: 'eth',
+    explain: T.eip55Explain,
+    inputs: [field(T.lowerAddr, textv(a.lower, 'mono'))],
+    fx: T.eip55Fx,
+    outputs: [field(T.eip55Hash, hexv(a.checksumHash)), field(T.eip55Table, table), field(T.address, textv(a.address, 'mono addr-big'))],
+  });
+}
+
+function solPubCard(r: SolResult): string {
+  const leaf = r.steps[r.steps.length - 1].node;
+  return card({
+    title: T.pubTitle,
+    chain: 'sol',
+    explain: T.pubEdExplain,
+    inputs: [field(T.privK, hexv(leaf.privateKey, TONE.key))],
+    fx: T.pubEdFx,
+    outputs: [
+      field(
+        T.edHash,
+        segs([
+          { bytes: r.pub.hash.slice(0, 32), tone: 't1', label: T.edHashHead },
+          { bytes: r.pub.hash.slice(32), tone: 't0', label: T.edHashTail },
+        ]),
+      ),
+      field(T.edClamped, hexv(r.pub.clamped, 't1')),
+      field(T.edScalar, textv(r.pub.scalar.toString(), 'mono')),
+      field(T.edPub, hexv(r.pub.publicKey, 't2'), { meta: bytesMeta(r.pub.publicKey) }),
+    ],
+  });
+}
+
+function solAddrCard(r: SolResult): string {
+  return card({
+    title: T.solAddrTitle,
+    chain: 'sol',
+    explain: [T.solAddrExplain],
+    inputs: [field(T.edPub, hexv(r.pub.publicKey, 't2'))],
+    fx: T.solAddrFx,
+    outputs: [field(T.address, textv(r.address, 'mono addr-big'))],
+  });
 }
 
 function checksBlock(checks: Check[]): string {
@@ -493,115 +558,116 @@ function resultCard(chain: Chain, path: string, address: string, priv: string, c
   </section>`;
 }
 
-function btcPanel(r: BtcResult, s: ChainSettings['btc']): string {
-  const prefix: bip32.ExtPrefix = s.type === 'p2wpkh' ? 'z' : s.type === 'p2sh-p2wpkh' ? 'y' : 'x';
-  const controls =
-    select('btc.type', T.btcType, BTC_TYPES.map((t) => [t, T.btcTypeName[t]]), s.type) +
-    numberInput('btc.account', T.account, s.account) +
-    select('btc.change', T.change, [['0', '0'], ['1', '1']], String(s.change), false) +
-    numberInput('btc.index', T.index, s.index);
-  const leaf = r.steps[r.steps.length - 1].node;
-  return (
-    pathBar('btc', r.levels, controls) +
-    r.steps.map((st, i) => secpLevelCard('btc', i + 1, r.levels[i], st, prefix)).join('') +
-    secpPubCard('btc', leaf.privateKey, r.pub) +
-    btcAddressCards(r.address) +
-    resultCard('btc', r.path, r.address.address, r.wif, r.checks)
-  );
+function otherChains(r: OkResult, current: Chain): string {
+  return `<section class="card next-chains"><h3>${esc(T.otherChains)}</h3>${tiles(r, current, (c) => c !== current)}
+    <p class="fnote"><a href="#/mnemonic">${esc(T.restart)}</a></p></section>`;
 }
 
-function ethPanel(r: EthResult, s: ChainSettings['eth']): string {
-  const controls = numberInput('eth.account', T.account, s.account) + numberInput('eth.index', T.index, s.index);
-  const leaf = r.steps[r.steps.length - 1].node;
-  const a = r.address;
-  const table = `<div class="eip55">${a.chars
+/** 链页面顶部的路径条：当前所在的一级高亮。 */
+function pathMini(chain: Chain, levels: Level[], current?: number): string {
+  const chips = levels
     .map(
-      (c) =>
-        `<div class="cell${c.upper ? ' up' : ''}${/[0-9]/.test(c.char) ? ' digit' : ''}"><span>${c.char}</span><span class="nib">${c.nibble.toString(
-          16,
-        )}</span><span class="res">${c.upper ? c.char.toUpperCase() : c.char}</span></div>`,
+      (l, i) =>
+        `<a class="mchip${i === current ? ' current' : ''}" href="#/${chain}/level-${i + 1}"${i === current ? ' aria-current="step"' : ''}>${levelSeg(l)}</a>`,
     )
-    .join('')}</div>`;
-  return (
-    pathBar('eth', r.levels, controls) +
-    r.steps.map((st, i) => secpLevelCard('eth', i + 1, r.levels[i], st, 'x')).join('') +
-    secpPubCard('eth', leaf.privateKey, r.pub) +
-    card({
-      title: T.keccakTitle,
-      chain: 'eth',
-      explain: T.keccakExplain,
-      inputs: [field(T.xy, segs([{ bytes: a.xy.slice(0, 32), tone: 't1', label: 'x' }, { bytes: a.xy.slice(32), tone: 't2', label: 'y' }]), { meta: bytesMeta(a.xy) })],
-      fx: T.keccakFx,
-      outputs: [
-        field(T.keccakOut, segs([{ bytes: a.hash.slice(0, 12), tone: 't0', label: T.first12 }, { bytes: a.raw, tone: 't3', label: T.last20 }])),
-        field(T.last20, hexv(a.raw, 't3'), { meta: bytesMeta(a.raw) }),
-      ],
-    }) +
-    card({
-      title: T.eip55Title,
-      chain: 'eth',
-      explain: T.eip55Explain,
-      inputs: [field(T.lowerAddr, textv(a.lower, 'mono'))],
-      fx: T.eip55Fx,
-      outputs: [field(T.eip55Hash, hexv(a.checksumHash)), field(T.eip55Table, table), field(T.address, textv(a.address, 'mono addr-big'))],
-    }) +
-    resultCard('eth', r.path, a.address, r.privateKeyHex, r.checks)
-  );
+    .join('<span class="sep">/</span>');
+  return `<nav class="pathmini chain-${chain}" aria-label="${esc(T.pathTitle)}">${icons[chain]}<span class="mono"><span class="mroot">m</span><span class="sep">/</span>${chips}</span></nav>`;
 }
 
-function solPanel(r: SolResult, s: ChainSettings['sol']): string {
+// ---------- 分页 ----------
+
+type OkResult = Extract<PipelineResult, { ok: true }>;
+
+export interface Page {
+  id: string;
+  nav: string;
+  chain?: Chain;
+  render: () => string;
+}
+
+export interface ViewState extends ChainSettings {
+  chain: Chain;
+}
+
+const needValid = () => `<section class="card notice"><p>${rich(T.needValid)}</p><p><a class="btn" href="#/mnemonic">${esc(T.backToStart)}</a></p></section>`;
+
+/** 第 1 步的计算部分（输入框之外），输入时只重绘这一块。 */
+export function mnemonicLive(r: PipelineResult, manual: boolean): string {
+  return r.ok ? entropyCard(r.mnemonic, manual) : errorCard(r.error);
+}
+
+export function buildPages(r: PipelineResult, st: ViewState): Page[] {
+  const ok = r.ok ? r : undefined;
+  const pages: Page[] = [
+    { id: 'mnemonic', nav: T.navMnemonic, render: () => '' },
+    { id: 'checksum', nav: T.checksumTitle, render: () => (ok ? checksumCard(ok.mnemonic) : needValid()) },
+    { id: 'seed', nav: T.seedTitle, render: () => (ok ? seedCard(ok) : needValid()) },
+    { id: 'master', nav: T.navMaster, render: () => (ok ? masterCard('secp', ok) + masterCard('ed', ok) : needValid()) },
+    { id: 'addresses', nav: T.summaryTitle, render: () => (ok ? summary(ok, st.chain) : needValid()) },
+  ];
+  return ok ? pages.concat(chainPages(ok, st)) : pages;
+}
+
+function chainPages(r: OkResult, st: ViewState): Page[] {
+  const c = st.chain;
+  const page = (id: string, nav: string, render: () => string): Page => ({ id: `${c}/${id}`, nav, chain: c, render });
+  const res = r[c];
+  const levelPages = (card: (i: number) => string) =>
+    res.levels.map((l, i) => page(`level-${i + 1}`, T.levelTitle(i + 1, T.roleName[l.role]), () => pathMini(c, res.levels, i) + card(i)));
+  const top = () => pathMini(c, res.levels);
+
+  if (c === 'btc') {
+    const b = r.btc;
+    const s = st.btc;
+    const prefix: bip32.ExtPrefix = s.type === 'p2wpkh' ? 'z' : s.type === 'p2sh-p2wpkh' ? 'y' : 'x';
+    const controls =
+      select('btc.type', T.btcType, BTC_TYPES.map((t) => [t, T.btcTypeName[t]]), s.type) +
+      numberInput('btc.account', T.account, s.account) +
+      select('btc.change', T.change, [['0', '0'], ['1', '1']], String(s.change), false) +
+      numberInput('btc.index', T.index, s.index);
+    const leaf = b.steps[b.steps.length - 1].node;
+    const a = b.address;
+    const encoding: Page[] = [];
+    if (a.type !== 'p2tr') encoding.push(page('hash160', T.h160Title, () => top() + hash160Card(a.h160, T.pubCompressed)));
+    if (a.type === 'p2sh-p2wpkh') encoding.push(page('redeem', T.redeemTitle, () => top() + redeemCard(a)));
+    if (a.type === 'p2tr') encoding.push(page('tweak', T.tweakTitle, () => top() + tweakCard(a)));
+    if (a.type === 'p2pkh') encoding.push(page('base58', T.b58Title, () => top() + base58Card(a.b58, T.b58ExplainP2pkh)));
+    if (a.type === 'p2sh-p2wpkh') encoding.push(page('base58', T.b58Title, () => top() + base58Card(a.b58, T.b58ExplainP2sh)));
+    if (a.type === 'p2wpkh' || a.type === 'p2tr') {
+      encoding.push(page('bech32', a.type === 'p2tr' ? T.bech32mTitle : T.bech32Title, () => top() + bech32Card(a.segwit)));
+    }
+    return [
+      page('path', T.pathTitle, () => pathBar('btc', b.levels, controls)),
+      ...levelPages((i) => secpLevelCard('btc', i + 1, b.levels[i], b.steps[i], prefix)),
+      page('pubkey', T.pubTitle, () => top() + secpPubCard('btc', leaf.privateKey, b.pub)),
+      ...encoding,
+      page('result', T.resultTitle, () => resultCard('btc', b.path, a.address, b.wif, b.checks) + otherChains(r, 'btc')),
+    ];
+  }
+
+  if (c === 'eth') {
+    const e = r.eth;
+    const controls = numberInput('eth.account', T.account, st.eth.account) + numberInput('eth.index', T.index, st.eth.index);
+    const leaf = e.steps[e.steps.length - 1].node;
+    return [
+      page('path', T.pathTitle, () => pathBar('eth', e.levels, controls)),
+      ...levelPages((i) => secpLevelCard('eth', i + 1, e.levels[i], e.steps[i], 'x')),
+      page('pubkey', T.pubTitle, () => top() + secpPubCard('eth', leaf.privateKey, e.pub)),
+      page('keccak', T.keccakTitle, () => top() + keccakCard(e.address)),
+      page('eip55', T.eip55Title, () => top() + eip55Card(e.address)),
+      page('result', T.resultTitle, () => resultCard('eth', e.path, e.address.address, e.privateKeyHex, e.checks) + otherChains(r, 'eth')),
+    ];
+  }
+
+  const sol = r.sol;
   const controls =
-    select('sol.preset', T.solPreset, SOL_PRESETS.map((p) => [p, T.solPresetName[p]]), s.preset) +
-    numberInput('sol.account', T.account, s.account);
-  const leaf = r.steps[r.steps.length - 1].node;
-  return (
-    pathBar('sol', r.levels, controls, T.solPresetNote) +
-    r.steps.map((st, i) => edLevelCard(i + 1, r.levels[i], st)).join('') +
-    card({
-      title: T.pubTitle,
-      chain: 'sol',
-      explain: T.pubEdExplain,
-      inputs: [field(T.privK, hexv(leaf.privateKey, TONE.key))],
-      fx: T.pubEdFx,
-      outputs: [
-        field(
-          T.edHash,
-          segs([
-            { bytes: r.pub.hash.slice(0, 32), tone: 't1', label: T.edHashHead },
-            { bytes: r.pub.hash.slice(32), tone: 't0', label: T.edHashTail },
-          ]),
-        ),
-        field(T.edClamped, hexv(r.pub.clamped, 't1')),
-        field(T.edScalar, textv(r.pub.scalar.toString(), 'mono')),
-        field(T.edPub, hexv(r.pub.publicKey, 't2'), { meta: bytesMeta(r.pub.publicKey) }),
-      ],
-    }) +
-    card({
-      title: T.solAddrTitle,
-      chain: 'sol',
-      explain: [T.solAddrExplain],
-      inputs: [field(T.edPub, hexv(r.pub.publicKey, 't2'))],
-      fx: T.solAddrFx,
-      outputs: [field(T.address, textv(r.address, 'mono addr-big'))],
-    }) +
-    resultCard('sol', r.path, r.address, r.secretKey, r.checks)
-  );
-}
-
-export function results(r: PipelineResult, manual: boolean, chain: Chain, s: ChainSettings): string {
-  if (!r.ok) return errorCard(r.error);
-  const tabs = (['btc', 'eth', 'sol'] as Chain[])
-    .map(
-      (c) =>
-        `<button role="tab" class="tab chain-${c}${c === chain ? ' active' : ''}" aria-selected="${c === chain}" data-act="chain" data-chain="${c}">${icons[c]}<span>${esc(
-          T.chainName[c],
-        )}</span></button>`,
-    )
-    .join('');
-  const panel = chain === 'btc' ? btcPanel(r.btc, s.btc) : chain === 'eth' ? ethPanel(r.eth, s.eth) : solPanel(r.sol, s.sol);
-  return `${entropyCard(r.mnemonic, manual)}${checksumCard(r.mnemonic)}${seedCard(r)}
-    <div class="masters">${masterCard('secp', r)}${masterCard('ed', r)}</div>
-    ${summary(r, chain)}
-    <div class="tabs" role="tablist" id="chains">${tabs}</div>
-    <div class="panel chain-${chain}" role="tabpanel">${panel}</div>`;
+    select('sol.preset', T.solPreset, SOL_PRESETS.map((p) => [p, T.solPresetName[p]]), st.sol.preset) +
+    numberInput('sol.account', T.account, st.sol.account);
+  return [
+    page('path', T.pathTitle, () => pathBar('sol', sol.levels, controls, T.solPresetNote)),
+    ...levelPages((i) => edLevelCard(i + 1, sol.levels[i], sol.steps[i])),
+    page('pubkey', T.pubTitle, () => top() + solPubCard(sol)),
+    page('base58', T.solAddrTitle, () => top() + solAddrCard(sol)),
+    page('result', T.resultTitle, () => resultCard('sol', sol.path, sol.address, sol.secretKey, sol.checks) + otherChains(r, 'sol')),
+  ];
 }

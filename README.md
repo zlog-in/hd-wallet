@@ -33,6 +33,8 @@ entropy ─BIP-39─> mnemonic ─PBKDF2─> 64-byte seed
    - SOL: SHA-512 and clamping of the private key, the ed25519 public key, Base58.
 7. **Cross-check**: the result is recomputed with independent libraries, and a tick shows they agree.
 
+Each step has its own page. Move with Back / Next, the step list on the side, or the ← → keys; every page has its own URL (for example `#/btc/level-3`). The mnemonic stays in memory and never goes into the URL or browser storage.
+
 You can change the account, change and address index for each chain, pick the BTC address type and pick the SOL wallet path.
 
 ### Solana paths

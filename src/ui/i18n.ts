@@ -101,7 +101,20 @@ const zh = {
   rangeNote: 'secp256k1 要求私钥在 1 到 n−1 之间（n 是曲线的阶）。IL 超出范围的概率约为 2⁻¹²⁷，实际上不会发生。',
 
   summaryTitle: '三个地址',
-  summaryExplain: '同一组助记词，沿三条路径算出三个地址。点一个地址，下面就展开它的完整计算过程。',
+  summaryExplain: '同一组助记词，沿三条路径算出三个地址。选一条链，接着一步一步看它是怎么算出来的。',
+  followChain: '看计算过程',
+  otherChains: '换一条链看看',
+  restart: '从头再来',
+
+  navMnemonic: '助记词与熵',
+  navMaster: '主密钥',
+  groupCommon: '助记词到主密钥',
+  prev: '上一步',
+  next: '下一步',
+  stepOf: (n: number, total: number) => `第 ${n} 步，共 ${total} 步`,
+  keysHint: '也可以用键盘的 ← → 键翻页。',
+  needValid: '这一步要用到一组有效的助记词。请先回到第 1 步，生成或输入一组助记词。',
+  backToStart: '回到第 1 步',
 
   chainName: { btc: 'Bitcoin', eth: 'Ethereum', sol: 'Solana' } as Record<Chain, string>,
   pathTitle: '派生路径',
@@ -388,7 +401,20 @@ const en: Dict = {
   rangeNote: 'secp256k1 needs the private key between 1 and n−1 (n is the curve order). The chance of IL falling outside is about 2⁻¹²⁷, so in practice it never happens.',
 
   summaryTitle: 'Three addresses',
-  summaryExplain: 'One mnemonic, three paths, three addresses. Pick an address to expand its full computation below.',
+  summaryExplain: 'One mnemonic, three paths, three addresses. Pick a chain to follow, step by step, how its address is computed.',
+  followChain: 'See how',
+  otherChains: 'Try another chain',
+  restart: 'Start over',
+
+  navMnemonic: 'Mnemonic & entropy',
+  navMaster: 'Master keys',
+  groupCommon: 'Mnemonic to master keys',
+  prev: 'Back',
+  next: 'Next',
+  stepOf: (n, total) => `Step ${n} of ${total}`,
+  keysHint: 'You can also use the ← → keys to move between steps.',
+  needValid: 'This step needs a valid mnemonic. Go back to step 1 and generate or enter one.',
+  backToStart: 'Back to step 1',
 
   chainName: { btc: 'Bitcoin', eth: 'Ethereum', sol: 'Solana' },
   pathTitle: 'Derivation path',
