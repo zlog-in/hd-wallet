@@ -1,6 +1,6 @@
 # hd-wallet · 从助记词到地址
 
-[English](README.md) · **在线演示：https://zlog-in.github.io/hd-wallet/**
+[English](README.md) · **在线演示：https://www.zlog.in/hd-wallet/**
 
 一个交互式的讲解页面：从一组 BIP-39 助记词出发，一步一步算出比特币、以太坊和 Solana 的地址。每一步都列出输入、计算和输出，字节按颜色区分，可以跟着一个值从上一步走到下一步。页面支持中文和英文。
 

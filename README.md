@@ -1,6 +1,6 @@
 # hd-wallet · From mnemonic to address
 
-[中文](README.zh-CN.md) · **Live demo: https://zlog-in.github.io/hd-wallet/**
+[中文](README.zh-CN.md) · **Live demo: https://www.zlog.in/hd-wallet/**
 
 An interactive explainer that walks through every step from a BIP-39 mnemonic to Bitcoin, Ethereum and Solana addresses. Each step lists its input, the computation and its output, with colour-coded bytes so you can follow a value from one step to the next. The page is available in English and Chinese.
 
