@@ -1,1 +1,85 @@
-# hd-wallet
+# hd-wallet · From mnemonic to address
+
+[中文](README.zh-CN.md) · **Live demo: https://zlog-in.github.io/hd-wallet/**
+
+An interactive explainer that walks through every step from a BIP-39 mnemonic to Bitcoin, Ethereum and Solana addresses. Each step lists its input, the computation and its output, with colour-coded bytes so you can follow a value from one step to the next. The page is available in English and Chinese.
+
+![Screenshot](docs/screenshot-en.png)
+
+> For learning only. Never enter the mnemonic of a real wallet. The page makes no network requests: everything runs in your browser, and the build ships with a Content Security Policy that blocks all connections.
+
+## What it shows
+
+```
+entropy ─BIP-39─> mnemonic ─PBKDF2─> 64-byte seed
+                                          │
+            ┌─────────────────────────────┴──────────────────────────┐
+   HMAC-SHA512("Bitcoin seed")                          HMAC-SHA512("ed25519 seed")
+   BIP-32 · secp256k1                                   SLIP-0010 · ed25519
+            │                                                        │
+   ┌────────┴─────────┐                                              │
+ BTC m/84'/0'/0'/0/0   ETH m/44'/60'/0'/0/0                   SOL m/44'/501'/0'/0'
+ HASH160 → Bech32      Keccak-256 → EIP-55                    public key → Base58
+```
+
+1. **Entropy**: random bits from `crypto.getRandomValues()`, or recovered from the words you type.
+2. **Checksum and words**: SHA-256 checksum bits, 11-bit groups, wordlist indexes.
+3. **Seed**: PBKDF2-HMAC-SHA512, 2048 rounds, with an optional passphrase.
+4. **Master keys**: one secp256k1 tree for BTC and ETH, one ed25519 tree for SOL, from the same seed.
+5. **Every derivation level**: what the level means in BIP-44, whether it is hardened, the HMAC input, the split into IL and IR, and the child key and chain code. The account level also shows the extended public key (xpub / ypub / zpub).
+6. **Public key and address encoding** for each chain:
+   - BTC: all four address types — BIP-44 legacy (`1…`), BIP-49 nested SegWit (`3…`), BIP-84 native SegWit (`bc1q…`) and BIP-86 Taproot (`bc1p…`, including the key tweak).
+   - ETH: Keccak-256 of the uncompressed key, then the EIP-55 checksum casing, character by character.
+   - SOL: SHA-512 and clamping of the private key, the ed25519 public key, Base58.
+7. **Cross-check**: the result is recomputed with independent libraries, and a tick shows they agree.
+
+You can change the account, change and address index for each chain, pick the BTC address type and pick the SOL wallet path.
+
+### Solana paths
+
+SOL has no single standard path, so the same mnemonic shows different addresses in different wallets. The demo offers two presets:
+
+| Preset | Path | Used by |
+| --- | --- | --- |
+| Phantom / Solflare / Backpack | `m/44'/501'/account'/0'` | Phantom, Solflare, Backpack (default for new accounts) |
+| Trust Wallet / Ledger | `m/44'/501'/account'` | Trust Wallet, Ledger native |
+
+Sources: [Phantom: supported derivation paths](https://help.phantom.com/hc/en-us/articles/12988493966227), [kobe-svm derivation styles](https://docs.rs/kobe-svm/0.5.4/src/kobe_svm/derivation_style.rs.html).
+
+## Run locally
+
+Requires Node.js 22.12 or later.
+
+```sh
+npm install
+npm run dev      # development server
+npm test         # test vectors and cross-checks
+npm run build    # production build in dist/
+```
+
+## How it is built
+
+- `src/core/` does the cryptography step by step from primitives in [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) and [`@noble/curves`](https://github.com/paulmillr/noble-curves), and keeps every intermediate value for display.
+- `src/core/verify.ts` recomputes the results with [`@scure/bip39`](https://github.com/paulmillr/scure-bip39), [`@scure/bip32`](https://github.com/paulmillr/scure-bip32), [`@scure/btc-signer`](https://github.com/paulmillr/scure-btc-signer) and [`micro-key-producer`](https://github.com/paulmillr/micro-key-producer) (SLIP-0010).
+- `src/ui/` renders the cards; `src/ui/i18n.ts` holds all English and Chinese text.
+- `test/` checks the official vectors (BIP-39, BIP-32, BIP-84, EIP-55, the `abandon … about` addresses for BIP-44/49/84/86, ETH and SOL) and compares against the libraries on random inputs.
+
+Plain TypeScript and Vite, no UI framework.
+
+## Specifications
+
+[BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) ·
+[BIP-32](https://github.com/bitcoin/bips/blob/master/bip-0032.mediawiki) ·
+[BIP-44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki) ·
+[BIP-49](https://github.com/bitcoin/bips/blob/master/bip-0049.mediawiki) ·
+[BIP-84](https://github.com/bitcoin/bips/blob/master/bip-0084.mediawiki) ·
+[BIP-86](https://github.com/bitcoin/bips/blob/master/bip-0086.mediawiki) ·
+[BIP-173](https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki) ·
+[BIP-350](https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki) ·
+[SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) ·
+[SLIP-0044](https://github.com/satoshilabs/slips/blob/master/slip-0044.md) ·
+[EIP-55](https://eips.ethereum.org/EIPS/eip-55)
+
+## License
+
+[MIT](LICENSE). Bitcoin, Ethereum and Solana names and logos belong to their respective owners; the icons in this project are simplified redrawings used for identification only.
