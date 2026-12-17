@@ -5,13 +5,12 @@ import { type BtcType } from './core/address';
 import { TEST_MNEMONIC, WORD_COUNTS, type WordCount, entropyBytes, fromEntropy } from './core/bip39';
 import type { SolPreset } from './core/paths';
 import { type PipelineResult, type Settings, run } from './core/pipeline';
-import { type Chain, type Lang, dicts } from './ui/i18n';
+import { CHAINS, type Chain, type Lang, dicts } from './ui/i18n';
 import { icons } from './ui/icons';
 import { type Page, type ViewState, buildPages, esc, mnemonicLive, rich, setDict } from './ui/view';
 
 const REPO = 'https://github.com/zlog-in/hd-wallet';
 const LANG_KEY = 'hd-wallet.lang';
-const CHAINS: Chain[] = ['btc', 'eth', 'sol'];
 
 const REFS: [string, string][] = [
   ['BIP-39', 'https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki'],
@@ -25,6 +24,7 @@ const REFS: [string, string][] = [
   ['SLIP-0010', 'https://github.com/satoshilabs/slips/blob/master/slip-0010.md'],
   ['SLIP-0044', 'https://github.com/satoshilabs/slips/blob/master/slip-0044.md'],
   ['EIP-55', 'https://eips.ethereum.org/EIPS/eip-55'],
+  ['TRON', 'https://developers.tron.network/docs/account'],
 ];
 
 interface State extends ViewState {
@@ -59,6 +59,7 @@ const state: State = {
   btc: { type: 'p2wpkh', account: 0, change: 0, index: 0 },
   eth: { account: 0, index: 0 },
   sol: { preset: 'phantom', account: 0 },
+  trx: { account: 0, index: 0 },
 };
 
 const app = document.getElementById('app')!;
@@ -77,6 +78,7 @@ function settings(): Settings {
     btc: state.btc,
     eth: state.eth,
     sol: state.sol,
+    trx: state.trx,
   };
 }
 

@@ -1,13 +1,13 @@
 // 把流水线的结果渲染成一张张卡片：说明、输入、计算、输出。
-import { BTC_TYPES, type BtcAddress, type Bech32Step, type Base58CheckStep, type Hash160Step } from '../core/address';
+import { BTC_TYPES, type BtcAddress, type Bech32Step, type Base58CheckStep, type Hash160Step, type KeccakStep } from '../core/address';
 import * as bip32 from '../core/bip32';
 import type { MnemonicInfo, ParseError } from '../core/bip39';
 import { hex, ser32 } from '../core/bytes';
 import type { Level, SolPreset } from '../core/paths';
 import { SOL_PRESETS } from '../core/paths';
-import type { Check, EthResult, PipelineResult, SolResult } from '../core/pipeline';
+import type { Check, EthResult, PipelineResult, SolResult, TrxResult } from '../core/pipeline';
 import type { EdChild } from '../core/slip10';
-import type { Chain, Dict } from './i18n';
+import { CHAINS, type Chain, type Dict } from './i18n';
 import { icons } from './icons';
 
 /** 颜色：t0 中性，t1 蓝，t2 青，t3 琥珀，t4 粉，t5 紫。同一类值在各张卡片里用同一种颜色。 */
@@ -25,7 +25,11 @@ export interface ChainSettings {
   btc: { type: (typeof BTC_TYPES)[number]; account: number; change: number; index: number };
   eth: { account: number; index: number };
   sol: { preset: SolPreset; account: number };
+  trx: { account: number; index: number };
 }
+
+/** 用 secp256k1 和 BIP-32 派生的链。 */
+type SecpChain = 'btc' | 'eth' | 'trx';
 
 let T: Dict;
 export const setDict = (d: Dict) => (T = d);
@@ -193,10 +197,9 @@ function masterCard(kind: 'secp' | 'ed', r: Extract<PipelineResult, { ok: true }
 // ---------- 总览和链标签 ----------
 
 function tiles(r: Extract<PipelineResult, { ok: true }>, active: Chain, keep: (c: Chain) => boolean = () => true): string {
-  const items = (['btc', 'eth', 'sol'] as Chain[])
-    .filter(keep)
+  const items = CHAINS.filter(keep)
     .map((c) => {
-      const address = c === 'btc' ? r.btc.address.address : c === 'eth' ? r.eth.address.address : r.sol.address;
+      const address = c === 'sol' ? r.sol.address : r[c].address.address;
       return `<a class="tile chain-${c}${c === active ? ' active' : ''}" href="#/${c}/path">
         <span class="tile-head">${icons[c]}<span>${esc(T.chainName[c])}</span><span class="mono path">${esc(r[c].path)}</span></span>
         <span class="mono addr">${esc(address)}</span>
@@ -250,7 +253,7 @@ function roleText(level: Level, chain: Chain): string {
     case 'account':
       return T.roleAccount;
     case 'change':
-      return chain === 'btc' ? T.roleChangeBtc : chain === 'eth' ? T.roleChangeEth : T.roleChangeSol;
+      return chain === 'btc' ? T.roleChangeBtc : chain === 'sol' ? T.roleChangeSol : T.roleChangeNone(T.chainName[chain]);
     case 'index':
       return T.roleIndex;
   }
@@ -288,7 +291,7 @@ const iField = (IL: Uint8Array, IR: Uint8Array) =>
     { meta: T.bytes(64) },
   );
 
-function secpLevelCard(chain: 'btc' | 'eth', n: number, level: Level, step: bip32.SecpChild, xpubPrefix: bip32.ExtPrefix): string {
+function secpLevelCard(chain: SecpChain, n: number, level: Level, step: bip32.SecpChild, xpubPrefix: bip32.ExtPrefix): string {
   const outputs = [
     dataField(step.dataParts, step.hardened),
     iField(step.IL, step.IR),
@@ -341,7 +344,7 @@ function edLevelCard(n: number, level: Level, step: EdChild): string {
   });
 }
 
-function secpPubCard(chain: 'btc' | 'eth', privateKey: Uint8Array, pub: bip32.SecpPublicKey): string {
+function secpPubCard(chain: SecpChain, privateKey: Uint8Array, pub: bip32.SecpPublicKey): string {
   return card({
     title: T.pubTitle,
     chain,
@@ -383,11 +386,11 @@ function hash160Card(h: Hash160Step, inputLabel: string): string {
   });
 }
 
-function base58Card(b: Base58CheckStep, explain: string): string {
+function base58Card(b: Base58CheckStep, explain: string, chain: 'btc' | 'trx' = 'btc'): string {
   const version = Uint8Array.of(b.version);
   return card({
     title: T.b58Title,
-    chain: 'btc',
+    chain,
     explain: [explain, T.b58Note],
     inputs: [field(T.legendHash, hexv(b.payload, 't1'), { meta: bytesMeta(b.payload) })],
     fx: T.b58Fx,
@@ -472,17 +475,17 @@ function tweakCard(a: Extract<BtcAddress, { type: 'p2tr' }>): string {
   });
 }
 
-function keccakCard(a: EthResult['address']): string {
+function keccakCard(a: KeccakStep, chain: 'eth' | 'trx'): string {
   return card({
     title: T.keccakTitle,
-    chain: 'eth',
-    explain: T.keccakExplain,
+    chain,
+    explain: chain === 'eth' ? T.keccakExplain : T.trxKeccakExplain,
     inputs: [
       field(T.xy, segs([{ bytes: a.xy.slice(0, 32), tone: 't1', label: 'x' }, { bytes: a.xy.slice(32), tone: 't2', label: 'y' }]), {
         meta: bytesMeta(a.xy),
       }),
     ],
-    fx: T.keccakFx,
+    fx: chain === 'eth' ? T.keccakFx : T.trxKeccakFx,
     outputs: [
       field(T.keccakOut, segs([{ bytes: a.hash.slice(0, 12), tone: 't0', label: T.first12 }, { bytes: a.raw, tone: 't3', label: T.last20 }])),
       field(T.last20, hexv(a.raw, 't3'), { meta: bytesMeta(a.raw) }),
@@ -549,13 +552,22 @@ function checksBlock(checks: Check[]): string {
     .join('')}</ul><p class="fnote">${rich(T.checksNote)}</p></div>`;
 }
 
-function resultCard(chain: Chain, path: string, address: string, priv: string, checks: Check[]): string {
+function resultCard(chain: Chain, path: string, address: string, priv: string, checks: Check[], extra = ''): string {
   return `<section class="card result chain-${chain}">
     <header class="card-head">${icons[chain]}<h3>${esc(T.resultTitle)}</h3><span class="tag mono">${esc(path)}</span></header>
     ${field(T.address, textv(address, 'mono addr-big'))}
+    ${extra}
     ${field(T.privFormat[chain], textv(priv, 'mono'), { note: T.privNote })}
     ${checksBlock(checks)}
   </section>`;
+}
+
+/** TRON 结果页多给两个写法：十六进制地址，以及同一把私钥在以太坊上的地址。 */
+function trxExtra(r: OkResult, x: TrxResult): string {
+  return (
+    field(T.trxHex, textv(x.address.hexAddress, 'mono'), { note: T.trxHexNote }) +
+    field(T.trxEthStyle, textv(x.address.ethStyle, 'mono'), { note: T.trxEthStyleNote(r.eth.address.address) })
+  );
 }
 
 function otherChains(r: OkResult, current: Chain): string {
@@ -653,9 +665,23 @@ function chainPages(r: OkResult, st: ViewState): Page[] {
       page('path', T.pathTitle, () => pathBar('eth', e.levels, controls)),
       ...levelPages((i) => secpLevelCard('eth', i + 1, e.levels[i], e.steps[i], 'x')),
       page('pubkey', T.pubTitle, () => top() + secpPubCard('eth', leaf.privateKey, e.pub)),
-      page('keccak', T.keccakTitle, () => top() + keccakCard(e.address)),
+      page('keccak', T.keccakTitle, () => top() + keccakCard(e.address, 'eth')),
       page('eip55', T.eip55Title, () => top() + eip55Card(e.address)),
       page('result', T.resultTitle, () => resultCard('eth', e.path, e.address.address, e.privateKeyHex, e.checks) + otherChains(r, 'eth')),
+    ];
+  }
+
+  if (c === 'trx') {
+    const x = r.trx;
+    const controls = numberInput('trx.account', T.account, st.trx.account) + numberInput('trx.index', T.index, st.trx.index);
+    const leaf = x.steps[x.steps.length - 1].node;
+    return [
+      page('path', T.pathTitle, () => pathBar('trx', x.levels, controls, T.trxPathNote)),
+      ...levelPages((i) => secpLevelCard('trx', i + 1, x.levels[i], x.steps[i], 'x')),
+      page('pubkey', T.pubTitle, () => top() + secpPubCard('trx', leaf.privateKey, x.pub)),
+      page('keccak', T.keccakTitle, () => top() + keccakCard(x.address, 'trx')),
+      page('base58', T.b58Title, () => top() + base58Card(x.address.b58, T.b58ExplainTrx, 'trx')),
+      page('result', T.resultTitle, () => resultCard('trx', x.path, x.address.address, x.privateKeyHex, x.checks, trxExtra(r, x)) + otherChains(r, 'trx')),
     ];
   }
 

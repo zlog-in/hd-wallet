@@ -1,4 +1,4 @@
-// 公钥 → 地址：BTC 四种地址类型、ETH（EIP-55）和 SOL。
+// 公钥 → 地址：BTC 四种地址类型、ETH（EIP-55）、SOL 和 TRON。
 import { schnorr, secp256k1 } from '@noble/curves/secp256k1.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
@@ -102,11 +102,21 @@ export interface Eip55Char {
   upper: boolean;
 }
 
-export interface EthAddress {
+export interface KeccakStep {
   /** 去掉 0x04 前缀的 x ‖ y，64 字节。 */
   xy: Uint8Array;
   hash: Uint8Array;
+  /** 哈希的最后 20 字节。 */
   raw: Uint8Array;
+}
+
+function keccakStep(uncompressedPub: Uint8Array): KeccakStep {
+  const xy = uncompressedPub.slice(1);
+  const hash = keccak_256(xy);
+  return { xy, hash, raw: hash.slice(12) };
+}
+
+export interface EthAddress extends KeccakStep {
   lower: string;
   checksumHash: Uint8Array;
   chars: Eip55Char[];
@@ -126,11 +136,25 @@ export function eip55(lower: string) {
 }
 
 export function ethAddress(uncompressedPub: Uint8Array): EthAddress {
-  const xy = uncompressedPub.slice(1);
-  const hash = keccak_256(xy);
-  const raw = hash.slice(12);
-  const lower = hex(raw);
-  return { xy, hash, raw, lower, ...eip55(lower) };
+  const k = keccakStep(uncompressedPub);
+  const lower = hex(k.raw);
+  return { ...k, lower, ...eip55(lower) };
+}
+
+export interface TrxAddress extends KeccakStep {
+  b58: Base58CheckStep;
+  /** 41 ‖ 20 字节哈希的十六进制写法，TRON 的 API 和合约里常用。 */
+  hexAddress: string;
+  /** 同一个公钥在以太坊上的地址（EIP-55）。 */
+  ethStyle: string;
+  address: string;
+}
+
+/** TRON：和以太坊一样取 Keccak-256 的最后 20 字节，加上版本字节 0x41，再做 Base58Check。 */
+export function trxAddress(uncompressedPub: Uint8Array): TrxAddress {
+  const k = keccakStep(uncompressedPub);
+  const b58 = base58checkStep(0x41, k.raw);
+  return { ...k, b58, hexAddress: '41' + hex(k.raw), ethStyle: eip55(hex(k.raw)).address, address: b58.address };
 }
 
 /** SOL 地址就是 32 字节公钥的 Base58 编码。 */

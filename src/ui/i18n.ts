@@ -4,13 +4,14 @@ import type { Check } from '../core/pipeline';
 import type { Role, SolPreset } from '../core/paths';
 
 export type Lang = 'zh' | 'en';
-export type Chain = 'btc' | 'eth' | 'sol';
+export type Chain = 'btc' | 'eth' | 'sol' | 'trx';
+export const CHAINS: Chain[] = ['btc', 'eth', 'sol', 'trx'];
 
 const zh = {
   htmlLang: 'zh-CN',
   switchLang: 'English',
   title: '从助记词到地址',
-  subtitle: '一步一步看懂一组 BIP-39 助记词如何算出 BTC、ETH 和 SOL 地址。每一步都列出输入、计算和输出。',
+  subtitle: '一步一步看懂一组 BIP-39 助记词如何算出 BTC、ETH、SOL 和 TRON 地址。每一步都列出输入、计算和输出。',
   warning: '仅供学习。不要输入真实钱包的助记词。本页面不联网，所有计算都在你的浏览器里完成。',
 
   input: '输入',
@@ -79,10 +80,10 @@ const zh = {
   seedOut: '种子',
 
   secpTitle: '主密钥 · secp256k1',
-  secpTag: 'BTC · ETH',
+  secpTag: 'BTC · ETH · TRON',
   secpExplain: [
     'BIP-32 用 HMAC-SHA512 处理种子，HMAC 的密钥是固定字符串 `Bitcoin seed`。64 字节的结果切成两半：左半 IL 是主私钥，右半 IR 是主链码。',
-    '链码是额外的 32 字节随机数，只有同时知道密钥和链码，才能往下派生。BTC 和 ETH 都用 secp256k1 曲线，所以共用这一个主密钥，靠后面的路径区分。',
+    '链码是额外的 32 字节随机数，只有同时知道密钥和链码，才能往下派生。BTC、ETH 和 TRON 都用 secp256k1 曲线，所以共用这一个主密钥，靠后面的路径区分。',
   ],
   edTitle: '主密钥 · ed25519',
   edTag: 'SOL',
@@ -100,8 +101,8 @@ const zh = {
   masterXprvNote: '把版本、深度、指纹、索引、链码和私钥打包成一个 Base58Check 字符串，钱包之间用它交换主密钥。',
   rangeNote: 'secp256k1 要求私钥在 1 到 n−1 之间（n 是曲线的阶）。IL 超出范围的概率约为 2⁻¹²⁷，实际上不会发生。',
 
-  summaryTitle: '三个地址',
-  summaryExplain: '同一组助记词，沿三条路径算出三个地址。选一条链，接着一步一步看它是怎么算出来的。',
+  summaryTitle: '各链地址',
+  summaryExplain: '同一组助记词，每条链走自己的路径，各算出一个地址。选一条链，接着一步一步看它是怎么算出来的。',
   followChain: '看计算过程',
   otherChains: '换一条链看看',
   restart: '从头再来',
@@ -116,7 +117,7 @@ const zh = {
   needValid: '这一步要用到一组有效的助记词。请先回到第 1 步，生成或输入一组助记词。',
   backToStart: '回到第 1 步',
 
-  chainName: { btc: 'Bitcoin', eth: 'Ethereum', sol: 'Solana' } as Record<Chain, string>,
+  chainName: { btc: 'Bitcoin', eth: 'Ethereum', sol: 'Solana', trx: 'TRON' } as Record<Chain, string>,
   pathTitle: '派生路径',
   pathExplain: "BIP-44 定义了路径的各级：用途 / 币种 / 账户 / 找零 / 地址序号。带 `'` 的一级是硬化派生。点路径里的一级，跳到它的计算。",
   btcType: '地址类型',
@@ -132,6 +133,8 @@ const zh = {
     trust: "Trust Wallet / Ledger · m/44'/501'/账户'",
   } as Record<SolPreset, string>,
   solPresetNote: 'SOL 没有统一的派生路径。有的钱包比别家少一级，同一组助记词在不同钱包里会显示不同的地址。',
+  trxPathNote:
+    "TRON 开发者文档和 TronWeb 默认用 `m/44'/195'/0'/0/0`，要更多地址时改最后一级的地址序号。也有钱包改的是账户这一级，例如 TronWallet 的 Ledger 适配器用 `m/44'/195'/账户'/0/0`。两种都能在上面调。",
   account: '账户',
   change: '找零',
   index: '地址序号',
@@ -143,10 +146,10 @@ const zh = {
       ? `\`${v}'\` 表示这棵子树遵循 BIP-${v}，它决定了比特币地址的类型。`
       : `\`${v}'\` 表示这棵子树沿用 BIP-44 的路径格式。`,
   roleCoin: (v: number, chain: string) =>
-    `\`${v}'\` 是 ${chain} 在 SLIP-0044 注册表里的编号：BTC 是 0，ETH 是 60，SOL 是 501。不同的币走不同的分支，同一个助记词就能管理多条链。`,
+    `\`${v}'\` 是 ${chain} 在 SLIP-0044 注册表里的编号：BTC 是 0，ETH 是 60，SOL 是 501，TRON 是 195。不同的币走不同的分支，同一个助记词就能管理多条链。`,
   roleAccount: '账户把一个钱包分成互不相干的几部分，比如个人和生意分开。第一个账户是 0。',
   roleChangeBtc: '`0` 是收款地址，给别人付款用；`1` 是找零地址，钱包付款时把零钱找回给自己。',
-  roleChangeEth: 'ETH 没有找零，这一级固定为 `0`，只是为了符合 BIP-44 的格式。',
+  roleChangeNone: (chain: string) => `${chain} 没有找零，这一级固定为 \`0\`，只是为了符合 BIP-44 的格式。`,
   roleChangeSol: "SOL 没有找零，这一级固定为 0。ed25519 只能硬化派生，所以写成 `0'`。",
   roleIndex: '同一个账户里的第几个地址，从 0 开始依次加 1。',
 
@@ -212,6 +215,8 @@ const zh = {
   b58ExplainP2pkh:
     '在公钥哈希前面加版本字节 `0x00`（主网 P2PKH），再取两次 SHA-256 的前 4 字节作为校验和接在后面，最后做 Base58 编码。版本字节 `0x00` 让地址总以 `1` 开头。',
   b58ExplainP2sh: '在脚本哈希前面加版本字节 `0x05`（主网 P2SH），再做 Base58Check 编码。版本字节 `0x05` 让地址总以 `3` 开头。',
+  b58ExplainTrx:
+    '在这 20 字节前面加版本字节 `0x41`（TRON 主网），后面的做法和比特币一模一样：取两次 SHA-256 的前 4 字节作为校验和接在后面，再做 Base58 编码。版本字节 `0x41` 让地址总以 `T` 开头。',
   b58Note: 'Base58 去掉了 0、O、I、l 这几个容易看混的字符，也没有标点，双击就能整段选中。',
   b58Fx: ['payload = 版本字节 ‖ 哈希', '校验和 = SHA-256(SHA-256(payload)) 的前 4 字节', '地址 = Base58(payload ‖ 校验和)'],
   b58Payload: '版本字节 ‖ 哈希',
@@ -266,6 +271,11 @@ const zh = {
     'Keccak-256 是 SHA-3 定稿前的版本，填充规则和标准的 SHA3-256 不同，两者的结果不一样。',
   ],
   keccakFx: ['h = Keccak-256(x ‖ y)', '地址 = h 的最后 20 字节'],
+  trxKeccakExplain: [
+    'TRON 算地址的前半段照搬以太坊：去掉非压缩公钥的前缀 `0x04`，把 x、y 拼成 64 字节，做 Keccak-256，取最后 20 字节。',
+    '所以同一个公钥在 TRON 和以太坊上，地址里的这 20 字节完全相同，区别只在下一步的编码。',
+  ],
+  trxKeccakFx: ['h = Keccak-256(x ‖ y)', '取 h 的最后 20 字节'],
   xy: '公钥 x ‖ y',
   keccakOut: 'Keccak-256(x ‖ y)',
   last20: '最后 20 字节',
@@ -286,8 +296,18 @@ const zh = {
   solAddrFx: ['地址 = Base58(公钥 A)'],
 
   resultTitle: '结果',
-  privFormat: { btc: '私钥（WIF 格式）', eth: '私钥（十六进制）', sol: '私钥（64 字节密钥：私钥 ‖ 公钥，Base58）' } as Record<Chain, string>,
+  privFormat: {
+    btc: '私钥（WIF 格式）',
+    eth: '私钥（十六进制）',
+    sol: '私钥（64 字节密钥：私钥 ‖ 公钥，Base58）',
+    trx: '私钥（十六进制）',
+  } as Record<Chain, string>,
   privNote: '拿到私钥就能花掉地址里的钱。这里展示私钥只是为了演示，真实钱包的私钥不要给任何人看。',
+  trxHex: '十六进制地址',
+  trxHexNote: 'TRON 的 API 和智能合约里常用这种写法：版本字节 `41` 加上 20 字节的哈希。',
+  trxEthStyle: '同一把私钥在以太坊上的地址',
+  trxEthStyleNote: (eth: string) =>
+    `把这把私钥导入 MetaMask，会得到这个地址，中间 20 字节和 TRON 地址相同。但用助记词派生时，TRON 走币种 195，以太坊走币种 60，算出的是两把不同的私钥，所以它和 ETH 流程里算出的 \`${eth}\` 不一样。`,
   checks: '交叉核对',
   checksNote: '上面每一步都是用哈希和曲线运算亲手算的。这里再用独立的开源库算一遍，结果一致才打勾。',
   checkName: {
@@ -295,13 +315,14 @@ const zh = {
     secpKey: '私钥与 @scure/bip32 一致',
     edKey: '私钥与 micro-key-producer（SLIP-0010）一致',
     btcAddress: '地址与 @scure/btc-signer 一致',
+    trxAddress: '地址与 @noble/curves 和 @scure/base 重新计算的结果一致',
   } as Record<Check['what'], string>,
   checkFail: '不一致',
 
   refs: '参考标准',
   source: '源代码',
   license: 'MIT 许可',
-  trademark: 'Bitcoin、Ethereum、Solana 的名称和标志归各自权利人所有，本页图标为简化重绘，仅用于标识。',
+  trademark: 'Bitcoin、Ethereum、Solana、TRON 的名称和标志归各自权利人所有，本页图标为简化重绘，仅用于标识。',
 };
 
 export type Dict = typeof zh;
@@ -310,7 +331,7 @@ const en: Dict = {
   htmlLang: 'en',
   switchLang: '中文',
   title: 'From mnemonic to address',
-  subtitle: 'See, step by step, how a BIP-39 mnemonic becomes BTC, ETH and SOL addresses. Every step lists its input, computation and output.',
+  subtitle: 'See, step by step, how a BIP-39 mnemonic becomes BTC, ETH, SOL and TRON addresses. Every step lists its input, computation and output.',
   warning: 'For learning only. Never enter the mnemonic of a real wallet. This page makes no network requests; everything is computed in your browser.',
 
   input: 'Input',
@@ -379,10 +400,10 @@ const en: Dict = {
   seedOut: 'Seed',
 
   secpTitle: 'Master key · secp256k1',
-  secpTag: 'BTC · ETH',
+  secpTag: 'BTC · ETH · TRON',
   secpExplain: [
     'BIP-32 runs HMAC-SHA512 over the seed with the fixed key `Bitcoin seed`. The 64-byte result is split in half: the left half IL is the master private key, the right half IR the master chain code.',
-    'The chain code is 32 extra bytes of randomness; deriving children needs both the key and the chain code. BTC and ETH both use the secp256k1 curve, so they share this master key and are told apart by the path.',
+    'The chain code is 32 extra bytes of randomness; deriving children needs both the key and the chain code. BTC, ETH and TRON all use the secp256k1 curve, so they share this master key and are told apart by the path.',
   ],
   edTitle: 'Master key · ed25519',
   edTag: 'SOL',
@@ -400,8 +421,8 @@ const en: Dict = {
   masterXprvNote: 'Version, depth, fingerprint, index, chain code and key packed into one Base58Check string; wallets use it to exchange keys.',
   rangeNote: 'secp256k1 needs the private key between 1 and n−1 (n is the curve order). The chance of IL falling outside is about 2⁻¹²⁷, so in practice it never happens.',
 
-  summaryTitle: 'Three addresses',
-  summaryExplain: 'One mnemonic, three paths, three addresses. Pick a chain to follow, step by step, how its address is computed.',
+  summaryTitle: 'Addresses',
+  summaryExplain: 'One mnemonic, one path per chain, one address each. Pick a chain to follow, step by step, how its address is computed.',
   followChain: 'See how',
   otherChains: 'Try another chain',
   restart: 'Start over',
@@ -416,7 +437,7 @@ const en: Dict = {
   needValid: 'This step needs a valid mnemonic. Go back to step 1 and generate or enter one.',
   backToStart: 'Back to step 1',
 
-  chainName: { btc: 'Bitcoin', eth: 'Ethereum', sol: 'Solana' },
+  chainName: { btc: 'Bitcoin', eth: 'Ethereum', sol: 'Solana', trx: 'TRON' },
   pathTitle: 'Derivation path',
   pathExplain: "BIP-44 defines the levels of the path: purpose / coin type / account / change / address index. A level marked `'` is hardened. Click a level to jump to its computation.",
   btcType: 'Address type',
@@ -432,6 +453,8 @@ const en: Dict = {
     trust: "Trust Wallet / Ledger · m/44'/501'/account'",
   },
   solPresetNote: 'SOL has no single standard path. Some wallets use one level fewer, so the same mnemonic shows different addresses in different wallets.',
+  trxPathNote:
+    "The TRON developer docs and TronWeb default to `m/44'/195'/0'/0/0` and step the last level, the address index, for more addresses. Some wallets step the account level instead; TronWallet's Ledger adapter, for example, uses `m/44'/195'/account'/0/0`. Both can be set above.",
   account: 'Account',
   change: 'Change',
   index: 'Address index',
@@ -443,10 +466,10 @@ const en: Dict = {
       ? `\`${v}'\` says this subtree follows BIP-${v}, which fixes the Bitcoin address type.`
       : `\`${v}'\` says this subtree uses the BIP-44 path layout.`,
   roleCoin: (v, chain) =>
-    `\`${v}'\` is the SLIP-0044 number of ${chain}: BTC is 0, ETH is 60, SOL is 501. Each coin takes its own branch, which is how one mnemonic manages many chains.`,
+    `\`${v}'\` is the SLIP-0044 number of ${chain}: BTC is 0, ETH is 60, SOL is 501, TRON is 195. Each coin takes its own branch, which is how one mnemonic manages many chains.`,
   roleAccount: 'Accounts split one wallet into unrelated parts, for example personal and business. The first account is 0.',
   roleChangeBtc: '`0` is for receiving addresses you give to others; `1` is for change addresses, where the wallet sends change back to itself.',
-  roleChangeEth: 'ETH has no change; this level is always `0`, kept only to match the BIP-44 layout.',
+  roleChangeNone: (chain) => `${chain} has no change; this level is always \`0\`, kept only to match the BIP-44 layout.`,
   roleChangeSol: "SOL has no change, so this level is 0. ed25519 allows hardened derivation only, hence `0'`.",
   roleIndex: 'The position of the address within the account, counting up from 0.',
 
@@ -511,6 +534,8 @@ const en: Dict = {
   b58ExplainP2pkh:
     'Prefix the public key hash with version byte `0x00` (mainnet P2PKH), append the first 4 bytes of a double SHA-256 as a checksum, then encode in Base58. Version `0x00` makes the address start with `1`.',
   b58ExplainP2sh: 'Prefix the script hash with version byte `0x05` (mainnet P2SH) and encode with Base58Check. Version `0x05` makes the address start with `3`.',
+  b58ExplainTrx:
+    'Prefix the 20 bytes with version byte `0x41` (TRON mainnet); the rest is exactly what Bitcoin does: append the first 4 bytes of a double SHA-256 as a checksum, then encode in Base58. Version `0x41` makes the address start with `T`.',
   b58Note: 'Base58 leaves out look-alike characters such as 0, O, I and l, and has no punctuation, so a double-click selects the whole address.',
   b58Fx: ['payload = version byte ‖ hash', 'checksum = first 4 bytes of SHA-256(SHA-256(payload))', 'address = Base58(payload ‖ checksum)'],
   b58Payload: 'Version byte ‖ hash',
@@ -565,6 +590,11 @@ const en: Dict = {
     'Keccak-256 is the pre-standard version of SHA-3; its padding differs from the final SHA3-256, so the two give different results.',
   ],
   keccakFx: ['h = Keccak-256(x ‖ y)', 'address = last 20 bytes of h'],
+  trxKeccakExplain: [
+    'TRON borrows the first half of its address from Ethereum: drop the `0x04` prefix of the uncompressed public key, join x and y into 64 bytes, hash with Keccak-256 and keep the last 20 bytes.',
+    'So for the same public key, these 20 bytes are identical on TRON and Ethereum; only the encoding in the next step differs.',
+  ],
+  trxKeccakFx: ['h = Keccak-256(x ‖ y)', 'keep the last 20 bytes of h'],
   xy: 'Public key x ‖ y',
   keccakOut: 'Keccak-256(x ‖ y)',
   last20: 'Last 20 bytes',
@@ -585,8 +615,13 @@ const en: Dict = {
   solAddrFx: ['address = Base58(public key A)'],
 
   resultTitle: 'Result',
-  privFormat: { btc: 'Private key (WIF)', eth: 'Private key (hex)', sol: 'Private key (64-byte keypair: private ‖ public, Base58)' },
+  privFormat: { btc: 'Private key (WIF)', eth: 'Private key (hex)', sol: 'Private key (64-byte keypair: private ‖ public, Base58)', trx: 'Private key (hex)' },
   privNote: 'Whoever has the private key can spend from the address. It is shown here only for the demo; never show a real wallet’s private key to anyone.',
+  trxHex: 'Hex address',
+  trxHexNote: 'TRON APIs and smart contracts often use this form: version byte `41` followed by the 20-byte hash.',
+  trxEthStyle: 'The same private key on Ethereum',
+  trxEthStyleNote: (eth) =>
+    `Import this private key into MetaMask and you get this address; its 20 bytes match the TRON address. When deriving from the mnemonic, though, TRON uses coin type 195 and Ethereum coin type 60, which give two different private keys, so it differs from the \`${eth}\` computed in the ETH flow.`,
   checks: 'Cross-check',
   checksNote: 'Every step above is computed by hand from hashes and curve operations. Here independent open-source libraries compute it again; a tick means they agree.',
   checkName: {
@@ -594,13 +629,14 @@ const en: Dict = {
     secpKey: 'Private key matches @scure/bip32',
     edKey: 'Private key matches micro-key-producer (SLIP-0010)',
     btcAddress: 'Address matches @scure/btc-signer',
+    trxAddress: 'Address matches a recomputation with @noble/curves and @scure/base',
   },
   checkFail: 'mismatch',
 
   refs: 'Specifications',
   source: 'Source code',
   license: 'MIT licence',
-  trademark: 'Bitcoin, Ethereum and Solana names and logos belong to their respective owners. The icons here are simplified redrawings, used for identification only.',
+  trademark: 'Bitcoin, Ethereum, Solana and TRON names and logos belong to their respective owners. The icons here are simplified redrawings, used for identification only.',
 };
 
 export const dicts: Record<Lang, Dict> = { zh, en };

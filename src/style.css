@@ -19,6 +19,7 @@
   --eth: #627eea;
   --sol: #9945ff;
   --sol2: #14f195;
+  --trx: #ef0027;
 
   --t1: #1d4ed8; --t1-bg: #e0e9ff;
   --t2: #0f766e; --t2-bg: #d4f2ec;
@@ -151,6 +152,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
 .chain-btc { --chain: var(--btc); --chain-bar: var(--btc); }
 .chain-eth { --chain: var(--eth); --chain-bar: var(--eth); }
 .chain-sol { --chain: var(--sol); --chain-bar: linear-gradient(90deg, var(--sol), var(--sol2)); }
+.chain-trx { --chain: var(--trx); --chain-bar: var(--trx); }
 
 .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .step {
@@ -234,8 +236,9 @@ textarea:focus, input:focus, select:focus, .btn:focus-visible, a:focus-visible {
 .widx { grid-area: idx; font-size: 12px; color: var(--muted); }
 .wword { grid-area: word; font-weight: 600; }
 
-/* 三个地址 */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+/* 各链地址：宽屏两列，单出来的最后一块占满一行 */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 10px; }
+.tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .tile {
   color: var(--text); text-decoration: none;
   background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px;

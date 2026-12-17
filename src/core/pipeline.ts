@@ -3,16 +3,18 @@ import {
   type BtcAddress,
   type BtcType,
   type EthAddress,
+  type TrxAddress,
   btcAddress,
   ethAddress,
   solAddress,
   solSecretKey,
+  trxAddress,
   wif,
 } from './address';
 import * as bip32 from './bip32';
 import { type MnemonicInfo, type ParseError, type SeedInfo, fromEntropy, parseMnemonic, toSeed } from './bip39';
 import { hex } from './bytes';
-import { type Level, type SolPreset, btcPath, ethPath, pathString, solPath } from './paths';
+import { type Level, type SolPreset, btcPath, ethPath, pathString, solPath, trxPath } from './paths';
 import * as slip10 from './slip10';
 import * as verify from './verify';
 
@@ -22,11 +24,12 @@ export interface Settings {
   btc: { type: BtcType; account: number; change: number; index: number };
   eth: { account: number; index: number };
   sol: { preset: SolPreset; account: number };
+  trx: { account: number; index: number };
 }
 
 export interface Check {
   /** i18n 键名，说明核对的是什么。 */
-  what: 'seed' | 'secpKey' | 'edKey' | 'btcAddress';
+  what: 'seed' | 'secpKey' | 'edKey' | 'btcAddress' | 'trxAddress';
   ok: boolean;
 }
 
@@ -62,6 +65,16 @@ export interface SolResult {
   checks: Check[];
 }
 
+export interface TrxResult {
+  levels: Level[];
+  path: string;
+  steps: bip32.SecpChild[];
+  pub: bip32.SecpPublicKey;
+  address: TrxAddress;
+  privateKeyHex: string;
+  checks: Check[];
+}
+
 export type PipelineResult =
   | { ok: false; error: ParseError }
   | {
@@ -73,6 +86,7 @@ export type PipelineResult =
       btc: BtcResult;
       eth: EthResult;
       sol: SolResult;
+      trx: TrxResult;
     };
 
 export function run(s: Settings): PipelineResult {
@@ -102,6 +116,13 @@ export function run(s: Settings): PipelineResult {
   const solLeaf = solSteps[solSteps.length - 1].node;
   const solPub = slip10.publicKeyOf(solLeaf.privateKey);
   const solPathStr = pathString(solLevels);
+
+  const trxLevels = trxPath(s.trx.account, s.trx.index);
+  const trxSteps = bip32.derivePath(secp.node, trxLevels.map((l) => l.index));
+  const trxLeaf = trxSteps[trxSteps.length - 1].node;
+  const trxPub = bip32.publicKeyOf(trxLeaf.privateKey);
+  const trxAddr = trxAddress(trxPub.uncompressed);
+  const trxPathStr = pathString(trxLevels);
 
   return {
     ok: true,
@@ -141,6 +162,19 @@ export function run(s: Settings): PipelineResult {
       address: solAddress(solPub.publicKey),
       secretKey: solSecretKey(solLeaf.privateKey, solPub.publicKey),
       checks: [seedCheck, { what: 'edKey', ok: verify.edKeyMatches(seed.seed, solPathStr, solLeaf.privateKey) }],
+    },
+    trx: {
+      levels: trxLevels,
+      path: trxPathStr,
+      steps: trxSteps,
+      pub: trxPub,
+      address: trxAddr,
+      privateKeyHex: hex(trxLeaf.privateKey),
+      checks: [
+        seedCheck,
+        { what: 'secpKey', ok: verify.secpKeyMatches(seed.seed, trxPathStr, trxLeaf.privateKey) },
+        { what: 'trxAddress', ok: verify.trxAddressMatches(trxLeaf.privateKey, trxAddr.address) },
+      ],
     },
   };
 }
