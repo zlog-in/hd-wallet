@@ -307,4 +307,42 @@ app.addEventListener('change', (e) => {
   render();
 });
 
+// 长值横向滑动：鼠标按住拖动即可左右滑（CSS 给 .val.mono 设了 ↔ 光标并隐藏了滚动条）。
+// 只处理鼠标；触控板 / 触屏保持原生横滑。
+let xdrag: { el: HTMLElement; startX: number; startLeft: number; moved: boolean; pid: number } | null = null;
+app.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  const el = (e.target as Element).closest<HTMLElement>('.val.mono');
+  if (!el || el.scrollWidth <= el.clientWidth) return;
+  xdrag = { el, startX: e.clientX, startLeft: el.scrollLeft, moved: false, pid: e.pointerId };
+});
+app.addEventListener('pointermove', (e) => {
+  if (!xdrag || e.pointerId !== xdrag.pid) return;
+  const dx = e.clientX - xdrag.startX;
+  if (!xdrag.moved) {
+    if (Math.abs(dx) < 4) return; // 阈值内算点击，不拦截选词
+    xdrag.moved = true;
+    document.body.classList.add('xdragging');
+    try {
+      xdrag.el.setPointerCapture(xdrag.pid);
+    } catch {
+      // 捕获不到就算了，pointermove 仍能滚动
+    }
+  }
+  xdrag.el.scrollLeft = xdrag.startLeft - dx;
+  e.preventDefault();
+});
+const endXdrag = () => {
+  if (!xdrag) return;
+  try {
+    xdrag.el.releasePointerCapture(xdrag.pid);
+  } catch {
+    // 忽略
+  }
+  document.body.classList.remove('xdragging');
+  xdrag = null;
+};
+app.addEventListener('pointerup', endXdrag);
+app.addEventListener('pointercancel', endXdrag);
+
 render();

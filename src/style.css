@@ -195,9 +195,14 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
 .field > .val, .field > .words, .field > .eip55 { flex: 1 1 320px; min-width: 0; }
 .field > .legend, .field > .fnote { flex-basis: 100%; }
 .val { font-size: 12.5px; line-height: 1.4; word-break: break-all; overflow-wrap: anywhere; }
-.val.mono { white-space: nowrap; overflow-x: auto; overflow-y: hidden; word-break: normal; overflow-wrap: normal; }
-.val.mono::-webkit-scrollbar { height: 6px; }
-.val.mono::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+/* 长值横向滚动：隐藏滚动条（否则会盖住单行文本），光标提示可左右滑，按住可拖动（见 main.ts） */
+.val.mono {
+  white-space: nowrap; overflow-x: auto; overflow-y: hidden; word-break: normal; overflow-wrap: normal;
+  cursor: ew-resize; scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior-x: contain;
+}
+.val.mono::-webkit-scrollbar { display: none; }
+/* 拖动中：全局抓取光标，禁止选中文字 */
+body.xdragging, body.xdragging .val.mono { cursor: grabbing; user-select: none; }
 .val.bits { letter-spacing: 0.02em; }
 .val.phrase { font-size: 13px; white-space: normal; word-break: normal; }
 .addr-big { font-size: 14px; font-weight: 600; }
@@ -264,7 +269,8 @@ textarea:focus, input:focus, select:focus, .btn:focus-visible, a:focus-visible {
 .tile.active { border-color: var(--chain); box-shadow: 0 0 0 1px var(--chain); }
 .tile-head { display: flex; align-items: center; gap: 8px; font-weight: 600; flex-wrap: wrap; }
 .tile-head .path { font-weight: 400; font-size: 12px; color: var(--muted); }
-.tile .addr { font-size: 12px; white-space: nowrap; overflow-x: auto; overflow-y: hidden; }
+.tile .addr { font-size: 12px; white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+.tile .addr::-webkit-scrollbar { display: none; }
 .tile-go { font-size: 12.5px; color: var(--accent-ink); font-weight: 600; }
 
 /* 路径 */
