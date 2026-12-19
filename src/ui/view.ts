@@ -614,7 +614,7 @@ export function buildPages(r: PipelineResult, st: ViewState): Page[] {
     { id: 'mnemonic', nav: T.navMnemonic, render: () => '' },
     { id: 'checksum', nav: T.checksumTitle, render: () => (ok ? checksumCard(ok.mnemonic) : needValid()) },
     { id: 'seed', nav: T.seedTitle, render: () => (ok ? seedCard(ok) : needValid()) },
-    { id: 'master', nav: T.navMaster, render: () => (ok ? masterCard('secp', ok) + masterCard('ed', ok) : needValid()) },
+    { id: 'master', nav: T.navMaster, render: () => (ok ? `<div class="dual">${masterCard('secp', ok)}${masterCard('ed', ok)}</div>` : needValid()) },
     { id: 'addresses', nav: T.summaryTitle, render: () => (ok ? summary(ok, st.chain) : needValid()) },
   ];
   return ok ? pages.concat(chainPages(ok, st)) : pages;
