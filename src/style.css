@@ -208,6 +208,8 @@ body.xdragging, body.xdragging .val.mono { cursor: var(--curs-slide); user-selec
 .val.bits { letter-spacing: 0.02em; }
 .val.phrase { font-size: 13px; white-space: normal; word-break: normal; }
 .addr-big { font-size: 14px; font-weight: 600; }
+/* 步骤六的实时地址：用所在链的主题色（--chain 由 .chain-* 设定） */
+.addr-live { color: var(--chain); font-weight: 700; }
 .fnote { font-size: 11px; line-height: 1.3; color: var(--muted); margin: 2px 0 0; }
 
 .seg { border-radius: 3px; padding: 1px 0; }

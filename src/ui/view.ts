@@ -226,7 +226,7 @@ function select(name: string, label: string, options: [string, string][], value:
     .join('')}</select></label>`;
 }
 
-function pathBar(chain: Chain, levels: Level[], controls: string, note?: string): string {
+function pathBar(chain: Chain, levels: Level[], controls: string, address: string, note?: string): string {
   const chips = levels
     .map(
       (l, i) =>
@@ -235,11 +235,14 @@ function pathBar(chain: Chain, levels: Level[], controls: string, note?: string)
         )}</span></a>`,
     )
     .join('<span class="sep mono">/</span>');
+  // 实时地址：随上面的控件改动即时更新，字符串用该链主题色（var(--chain)）
+  const liveAddr = field(T.address, `<div class="val mono addr-big addr-live">${esc(address)}</div>`);
   return `<section class="card pathbar chain-${chain}">
     <header class="card-head">${icons[chain]}<h3>${esc(T.pathTitle)}</h3></header>
     <div class="ctls">${controls}</div>
     ${note ? `<p class="fnote">${rich(note)}</p>` : ''}
     <nav class="path"><span class="pchip root"><span class="pv mono">m</span><span class="pr">&nbsp;</span></span><span class="sep mono">/</span>${chips}</nav>
+    ${liveAddr}
     <p class="muted">${rich(T.pathExplain)}</p>
   </section>`;
 }
@@ -649,7 +652,7 @@ function chainPages(r: OkResult, st: ViewState): Page[] {
       encoding.push(page('bech32', a.type === 'p2tr' ? T.bech32mTitle : T.bech32Title, () => top() + bech32Card(a.segwit)));
     }
     return [
-      page('path', T.pathTitle, () => pathBar('btc', b.levels, controls)),
+      page('path', T.pathTitle, () => pathBar('btc', b.levels, controls, a.address)),
       ...levelPages((i) => secpLevelCard('btc', i + 1, b.levels[i], b.steps[i], prefix)),
       page('pubkey', T.pubTitle, () => top() + secpPubCard('btc', leaf.privateKey, b.pub)),
       ...encoding,
@@ -662,7 +665,7 @@ function chainPages(r: OkResult, st: ViewState): Page[] {
     const controls = numberInput('eth.account', T.account, st.eth.account) + numberInput('eth.index', T.index, st.eth.index);
     const leaf = e.steps[e.steps.length - 1].node;
     return [
-      page('path', T.pathTitle, () => pathBar('eth', e.levels, controls)),
+      page('path', T.pathTitle, () => pathBar('eth', e.levels, controls, e.address.address)),
       ...levelPages((i) => secpLevelCard('eth', i + 1, e.levels[i], e.steps[i], 'x')),
       page('pubkey', T.pubTitle, () => top() + secpPubCard('eth', leaf.privateKey, e.pub)),
       page('keccak', T.keccakTitle, () => top() + keccakCard(e.address, 'eth')),
@@ -676,7 +679,7 @@ function chainPages(r: OkResult, st: ViewState): Page[] {
     const controls = numberInput('trx.account', T.account, st.trx.account) + numberInput('trx.index', T.index, st.trx.index);
     const leaf = x.steps[x.steps.length - 1].node;
     return [
-      page('path', T.pathTitle, () => pathBar('trx', x.levels, controls, T.trxPathNote)),
+      page('path', T.pathTitle, () => pathBar('trx', x.levels, controls, x.address.address, T.trxPathNote)),
       ...levelPages((i) => secpLevelCard('trx', i + 1, x.levels[i], x.steps[i], 'x')),
       page('pubkey', T.pubTitle, () => top() + secpPubCard('trx', leaf.privateKey, x.pub)),
       page('keccak', T.keccakTitle, () => top() + keccakCard(x.address, 'trx')),
@@ -690,7 +693,7 @@ function chainPages(r: OkResult, st: ViewState): Page[] {
     select('sol.preset', T.solPreset, SOL_PRESETS.map((p) => [p, T.solPresetName[p]]), st.sol.preset) +
     numberInput('sol.account', T.account, st.sol.account);
   return [
-    page('path', T.pathTitle, () => pathBar('sol', sol.levels, controls, T.solPresetNote)),
+    page('path', T.pathTitle, () => pathBar('sol', sol.levels, controls, sol.address, T.solPresetNote)),
     ...levelPages((i) => edLevelCard(i + 1, sol.levels[i], sol.steps[i])),
     page('pubkey', T.pubTitle, () => top() + solPubCard(sol)),
     page('base58', T.solAddrTitle, () => top() + solAddrCard(sol)),
