@@ -28,6 +28,8 @@
   --t5: #6d28d9; --t5-bg: #ece3ff;
 
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  /* 长值横滑的自定义光标：比特币橙的 ↔ 箭头（白描边，深浅背景都清晰），热点居中 */
+  --curs-slide: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='28'%20height='28'%20viewBox='0%200%2028%2028'%3E%3Cg%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cg%20stroke='%23ffffff'%20stroke-width='5'%20opacity='.9'%3E%3Cpath%20d='M4%2014h20'/%3E%3Cpath%20d='M9%209%204%2014%209%2019'/%3E%3Cpath%20d='M19%209%2024%2014%2019%2019'/%3E%3C/g%3E%3Cg%20stroke='%23f7931a'%20stroke-width='2.5'%3E%3Cpath%20d='M4%2014h20'/%3E%3Cpath%20d='M9%209%204%2014%209%2019'/%3E%3Cpath%20d='M19%209%2024%2014%2019%2019'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 14 14, ew-resize;
   color-scheme: light;
 }
 
@@ -198,11 +200,11 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
 /* 长值横向滚动：隐藏滚动条（否则会盖住单行文本），光标提示可左右滑，按住可拖动（见 main.ts） */
 .val.mono {
   white-space: nowrap; overflow-x: auto; overflow-y: hidden; word-break: normal; overflow-wrap: normal;
-  cursor: ew-resize; scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior-x: contain;
+  cursor: var(--curs-slide); scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior-x: contain;
 }
 .val.mono::-webkit-scrollbar { display: none; }
-/* 拖动中：全局抓取光标，禁止选中文字 */
-body.xdragging, body.xdragging .val.mono { cursor: grabbing; user-select: none; }
+/* 拖动中：保持同一个橙色 ↔ 光标，禁止选中文字 */
+body.xdragging, body.xdragging .val.mono { cursor: var(--curs-slide); user-select: none; }
 .val.bits { letter-spacing: 0.02em; }
 .val.phrase { font-size: 13px; white-space: normal; word-break: normal; }
 .addr-big { font-size: 14px; font-weight: 600; }
